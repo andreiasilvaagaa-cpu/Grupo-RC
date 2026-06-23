@@ -1,0 +1,10 @@
+{
+  "name": "RC Gestão de Vendas - Grupo RC",
+  "description": "Sistema web moderno, responsivo e minimalista para gestão de vendas multiempresas do Grupo RC, com controle de comissões, recebimentos, logística, metas e integração com Google Drive.",
+  "requestFramePermissions": [
+    "geolocation"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
