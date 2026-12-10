@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<style>
+  :root { --azul-escuro:#1f3a5f; --borda:#d9dee5; --texto:#1d2733; --suave:#5b6776;
+    --vermelho:#c0392b; --amarelo:#b7860b; --verde:#2e7d32; --cinza:#6c757d; --azul:#1f6fb2;
+    --f-vermelho:#f8d7da; --f-amarelo:#fff3cd; --f-verde:#d4edda; --f-cinza:#e9ecef; --f-azul:#d6e9f8; }
+  * { box-sizing: border-box; }
+  body { font-family: Arial, Helvetica, sans-serif; color: var(--texto); margin: 0; background: #f4f6f9; font-size: 13px; }
+  header { background: var(--azul-escuro); color: #fff; padding: 12px 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+  header h1 { font-size: 17px; margin: 0; }
+  header .sync { font-size: 12px; opacity: .9; }
+  button { background: #fff; color: var(--azul-escuro); border: 1px solid var(--borda); border-radius: 4px; padding: 6px 10px; cursor: pointer; font-size: 12px; }
+  button.primario { background: var(--azul); color: #fff; border-color: var(--azul); }
+  main { padding: 14px 18px; }
+  .filtros { background: #fff; border: 1px solid var(--borda); border-radius: 6px; padding: 10px; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .filtros label { display: flex; flex-direction: column; font-size: 11px; color: var(--suave); gap: 3px; }
+  .filtros select, .filtros input { font-size: 12px; padding: 4px; border: 1px solid var(--borda); border-radius: 4px; }
+  .filtros .linha { grid-column: 1 / -1; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; font-size: 12px; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 10px; margin: 14px 0; }
+  .kpi { background: #fff; border: 1px solid var(--borda); border-radius: 6px; padding: 10px 12px; }
+  .kpi .v { font-size: 24px; font-weight: bold; }
+  .kpi .r { font-size: 11px; color: var(--suave); margin-top: 2px; }
+  .kpi.vermelho .v { color: var(--vermelho); } .kpi.amarelo .v { color: var(--amarelo); } .kpi.verde .v { color: var(--verde); } .kpi.azul .v { color: var(--azul); }
+  .grade { display: grid; grid-template-columns: 2fr 1fr; gap: 14px; }
+  @media (max-width: 1000px) { .grade { grid-template-columns: 1fr; } }
+  .cartao { background: #fff; border: 1px solid var(--borda); border-radius: 6px; padding: 12px; margin-bottom: 14px; }
+  .cartao h2 { font-size: 14px; margin: 0 0 10px; color: var(--azul-escuro); }
+  table { border-collapse: collapse; width: 100%; font-size: 12px; }
+  th { text-align: left; background: #eef1f5; padding: 6px; position: sticky; top: 0; border-bottom: 1px solid var(--borda); white-space: nowrap; }
+  td { padding: 6px; border-bottom: 1px solid #eef0f3; vertical-align: top; }
+  .rolagem { max-height: 520px; overflow: auto; }
+  .tag { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: bold; white-space: nowrap; }
+  .t-VERMELHO { background: var(--f-vermelho); color: var(--vermelho); } .t-AMARELO { background: var(--f-amarelo); color: #8a6508; }
+  .t-VERDE { background: var(--f-verde); color: var(--verde); } .t-CINZA { background: var(--f-cinza); color: var(--cinza); } .t-AZUL { background: var(--f-azul); color: var(--azul); }
+  .barra { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+  .barra .nome { width: 45%; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .barra .trilho { flex: 1; height: 10px; background: #e9ecef; border-radius: 5px; overflow: hidden; }
+  .barra .preench { height: 100%; background: var(--verde); }
+  .barra .pct { width: 80px; text-align: right; font-size: 12px; }
+  pre.resumo { white-space: pre-wrap; font-family: inherit; font-size: 12px; margin: 0; max-height: 420px; overflow: auto; }
+  .legenda span { margin-right: 10px; }
+  .abas { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+  .abas button.ativa { background: var(--azul-escuro); color: #fff; }
+  .muted { color: var(--suave); font-size: 11px; }
+  a { color: var(--azul); }
+  #carregando { padding: 40px; text-align: center; color: var(--suave); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Controle de Conciliações e Documentos Pendentes</h1>
+  <div class="sync">Última sincronização com o Google Drive: <b id="ultSync">—</b> <span id="ultRes"></span>
+    &nbsp; <button id="btnSync" class="primario" onclick="sincronizar()">Sincronizar agora</button>
+    <button onclick="carregar()">Atualizar tela</button></div>
+</header>
+<div id="carregando">Carregando dados…</div>
+<main id="app" style="display:none">
+  <div class="filtros" id="filtros">
+    <label>Ano<select id="fAno"></select></label>
+    <label>Mês<select id="fMes"></select></label>
+    <label>De (período personalizado)<input type="date" id="fDe"></label>
+    <label>Até<input type="date" id="fAte"></label>
+    <label>Empresa<select id="fEmpresa"></select></label>
+    <label>CNPJ<select id="fCnpj"></select></label>
+    <label>Cidade<select id="fCidade"></select></label>
+    <label>Loja<select id="fLoja"></select></label>
+    <label>Banco<select id="fBanco"></select></label>
+    <label>Conta bancária<select id="fConta"></select></label>
+    <label>Operadora de cartão<select id="fOperadora"></select></label>
+    <label>Tipo de documento<select id="fTipo"></select></label>
+    <label>Responsável<select id="fResp"></select></label>
+    <label>Status<select id="fStatus"></select></label>
+    <div class="linha">
+      <label style="flex-direction:row;align-items:center;gap:6px;color:var(--texto)"><input type="checkbox" id="fAnteriores" checked> Incluir pendências de meses anteriores</label>
+      <button onclick="limpar()">Voltar ao mês vigente</button>
+      <span class="legenda muted"><span class="tag t-VERMELHO">Vermelho</span> faltante com prazo vencido
+        <span class="tag t-AMARELO">Amarelo</span> incompleto, desatualizado, divergente ou perto do prazo
+        <span class="tag t-AZUL">Azul</span> recebido, aguardando conciliação
+        <span class="tag t-VERDE">Verde</span> completo e conferido
+        <span class="tag t-CINZA">Cinza</span> ainda não exigível</span>
+    </div>
+  </div>
+
+  <div class="kpis" id="kpis"></div>
+
+  <div class="grade">
+    <div>
+      <div class="cartao">
+        <div class="abas" id="abas">
+          <button data-aba="alertas" class="ativa">Central de alertas</button>
+          <button data-aba="todos">Todos os documentos</button>
+          <button data-aba="fontes">Fontes de dados</button>
+          <button data-aba="conc">Conciliações</button>
+          <button data-aba="log">Log de sincronização</button>
+        </div>
+        <div class="rolagem" id="tabela"></div>
+      </div>
+    </div>
+    <div>
+      <div class="cartao"><h2>Conclusão por empresa</h2><div id="porEmpresa"></div>
+        <p class="muted">Conclusão = documentos verdes ÷ documentos exigíveis no filtro.</p></div>
+      <div class="cartao"><h2 id="tituloResumo">Resumo diário</h2><pre class="resumo" id="resumo">Ainda não gerado.</pre></div>
+    </div>
+  </div>
+</main>
+
+<script>
+var D = null, ABA = 'alertas';
+var C = { chave:0,id:1,empresa:2,cnpj:3,cidade:4,loja:5,banco:6,conta:7,operadora:8,tipo:9,descricao:10,periodicidade:11,periodo:12,comp:13,
+  ini:14,fim:15,limite:16,atraso:17,cor:18,situacao:19,detalhe:20,acao:21,arquivos:22,ultima:23,conc:24,resp:25,link:26,verificado:27 };
+var MESES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+
+function esc(s) { return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>'); }
+function brParaIso(s) { var m = String(s||'').match(/(\d{2})\/(\d{2})\/(\d{4})/); return m ? m[3]+'-'+m[2]+'-'+m[1] : ''; }
+function compParaYm(s) { var m = String(s||'').match(/(\d{2})\/(\d{4})/); return m ? m[2]+'-'+m[1] : ''; }
+function tag(cor) { var n = {VERMELHO:'Vermelho',AMARELO:'Amarelo',VERDE:'Verde',CINZA:'Cinza',AZUL:'Azul'}[cor] || cor; return '<span class="tag t-'+esc(cor)+'">'+n+'</span>'; }
+
+function carregar() {
+  document.getElementById('carregando').style.display = 'block';
+  google.script.run.withSuccessHandler(function (d) { D = d; montar(); })
+    .withFailureHandler(function (e) { document.getElementById('carregando').textContent = 'Erro ao carregar: ' + e.message; })
+    .obterDadosDashboard();
+}
+
+function sincronizar() {
+  var b = document.getElementById('btnSync'); b.disabled = true; b.textContent = 'Sincronizando…';
+  google.script.run.withSuccessHandler(function (msg) { b.disabled = false; b.textContent = 'Sincronizar agora'; alertaTela(msg); carregar(); })
+    .withFailureHandler(function (e) { b.disabled = false; b.textContent = 'Sincronizar agora'; alertaTela('Erro: ' + e.message); })
+    .sincronizarPeloDashboard();
+}
+function alertaTela(msg) { document.getElementById('ultRes').textContent = '· ' + msg; }
+
+function opcoes(id, valores, todos) {
+  var el = document.getElementById(id), atual = el.value;
+  el.innerHTML = '<option value="">' + (todos || 'Todos') + '</option>' + valores.map(function (v) { return '<option>' + esc(v) + '</option>'; }).join('');
+  if (valores.indexOf(atual) >= 0) el.value = atual;
+}
+function distintos(col) {
+  var o = {}; D.verificacao.forEach(function (l) { var v = String(l[col]||'').trim(); if (v) o[v] = 1; });
+  return Object.keys(o).sort();
+}
+
+var montado = false;
+function montar() {
+  document.getElementById('carregando').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+  document.getElementById('ultSync').textContent = D.ultimaSincronizacao;
+  document.getElementById('ultRes').textContent = '· ' + D.ultimoResultado;
+  var anos = {}; D.verificacao.forEach(function (l) { var ym = compParaYm(l[C.comp]); if (ym) anos[ym.substr(0,4)] = 1; });
+  anos[D.hoje.substr(0,4)] = 1;
+  opcoes('fAno', Object.keys(anos).sort(), 'Todos');
+  var mesSel = document.getElementById('fMes');
+  if (!mesSel.options.length) mesSel.innerHTML = '<option value="">Todos</option>' + MESES.map(function (m, i) { return '<option value="'+('0'+(i+1)).slice(-2)+'">'+m+'</option>'; }).join('');
+  opcoes('fEmpresa', distintos(C.empresa)); opcoes('fCnpj', distintos(C.cnpj)); opcoes('fCidade', distintos(C.cidade));
+  opcoes('fLoja', distintos(C.loja)); opcoes('fBanco', distintos(C.banco)); opcoes('fConta', distintos(C.conta));
+  opcoes('fOperadora', distintos(C.operadora)); opcoes('fTipo', distintos(C.tipo)); opcoes('fResp', distintos(C.resp));
+  var st = document.getElementById('fStatus');
+  if (!st.options.length) st.innerHTML = '<option value="">Todos</option>' +
+    [['VERMELHO','Vermelho — faltante vencido'],['AMARELO','Amarelo — atenção'],['AZUL','Azul — aguardando conciliação'],['VERDE','Verde — conferido'],['CINZA','Cinza — não exigível'],
+     ['CONC_OK','Conciliação realizada'],['CONC_PEND','Conciliação pendente']].map(function (o) { return '<option value="'+o[0]+'">'+o[1]+'</option>'; }).join('');
+  if (!montado) {
+    limpar(true);
+    document.querySelectorAll('#filtros select, #filtros input').forEach(function (el) { el.addEventListener('change', render); });
+    document.querySelectorAll('#abas button').forEach(function (b) { b.addEventListener('click', function () {
+      document.querySelectorAll('#abas button').forEach(function (x) { x.classList.remove('ativa'); }); b.classList.add('ativa'); ABA = b.dataset.aba; render(); }); });
+    montado = true;
+  }
+  if (D.resumo) { document.getElementById('tituloResumo').textContent = 'Resumo diário — ' + D.resumo.data; document.getElementById('resumo').textContent = D.resumo.texto; }
+  render();
+}
+
+function limpar(semRender) {
+  document.querySelectorAll('#filtros select').forEach(function (s) { s.value = ''; });
+  document.getElementById('fAno').value = D.hoje.substr(0,4);
+  document.getElementById('fMes').value = D.hoje.substr(5,2);
+  document.getElementById('fDe').value = ''; document.getElementById('fAte').value = '';
+  document.getElementById('fAnteriores').checked = true;
+  if (!semRender) render();
+}
+
+function v(id) { return document.getElementById(id).value; }
+
+function filtrar() {
+  var f = { ano: v('fAno'), mes: v('fMes'), de: v('fDe'), ate: v('fAte'), ant: document.getElementById('fAnteriores').checked };
+  var campos = [['fEmpresa',C.empresa],['fCnpj',C.cnpj],['fCidade',C.cidade],['fLoja',C.loja],['fBanco',C.banco],['fConta',C.conta],['fOperadora',C.operadora],['fTipo',C.tipo],['fResp',C.resp]];
+  var status = v('fStatus');
+  var refIni = '';
+  if (!f.de && !f.ate && f.ano) refIni = f.ano + '-' + (f.mes || '01');
+  return D.verificacao.filter(function (l) {
+    for (var i = 0; i < campos.length; i++) { var x = v(campos[i][0]); if (x && String(l[campos[i][1]]) !== x) return false; }
+    if (status) {
+      if (status === 'CONC_OK') { if (!/^Realizada/.test(l[C.conc])) return false; }
+      else if (status === 'CONC_PEND') { if (l[C.conc] === 'Não se aplica' || /^Realizada/.test(l[C.conc]) || l[C.cor] === 'CINZA') return false; }
+      else if (l[C.cor] !== status) return false;
+    }
+    var ini = brParaIso(l[C.ini]), fim = brParaIso(l[C.fim]), ym = compParaYm(l[C.comp]);
+    var pendente = ['VERMELHO','AMARELO','AZUL'].indexOf(l[C.cor]) >= 0;
+    if (f.de || f.ate) {
+      var dentro = (!f.de || fim >= f.de) && (!f.ate || ini <= f.ate);
+      if (dentro) return true;
+      return f.ant && pendente && f.de && fim < f.de;
+    }
+    var okAno = !f.ano || ym.substr(0,4) === f.ano;
+    var okMes = !f.mes || ym.substr(5,2) === f.mes;
+    if (okAno && okMes) return true;
+    return f.ant && pendente && refIni && ym < refIni;
+  });
+}
+
+function render() {
+  var linhas = filtrar();
+  kpis(linhas);
+  porEmpresa(linhas);
+  if (ABA === 'alertas') tabelaAlertas(linhas);
+  else if (ABA === 'todos') tabelaTodos(linhas);
+  else if (ABA === 'fontes') tabelaFontes();
+  else if (ABA === 'conc') tabelaConc();
+  else tabelaLog();
+}
+
+function concFiltradas() {
+  var emp = v('fEmpresa'), cnpj = v('fCnpj'), ano = v('fAno'), mes = v('fMes');
+  return D.conciliacoes.filter(function (c) {
+    if (emp && c.empresa !== emp) return false;
+    if (cnpj && c.cnpj !== cnpj) return false;
+    if (ano && c.comp.substr(0,4) !== ano) return false;
+    if (mes && c.comp.substr(5,2) !== mes) return false;
+    return true;
+  });
+}
+
+function kpis(L) {
+  var exig = L.filter(function (l) { return l[C.cor] !== 'CINZA'; });
+  var verdes = exig.filter(function (l) { return l[C.cor] === 'VERDE'; }).length;
+  var recebidos = exig.filter(function (l) { return ['VERDE','AZUL'].indexOf(l[C.cor]) >= 0 || /^Recebido|Incompleto|Competência|Desatualizado|Divergência/.test(l[C.situacao]); }).length;
+  var concBase = exig.filter(function (l) { return l[C.conc] !== 'Não se aplica'; });
+  var concOk = concBase.filter(function (l) { return /^Realizada/.test(l[C.conc]); }).length;
+  var div = concFiltradas().filter(function (c) { return c.diferenca !== null && Math.abs(c.diferenca) > D.tolerancia; }).length;
+  var k = [
+    ['', exig.length, 'Documentos obrigatórios (exigíveis)'],
+    ['azul', recebidos, 'Documentos recebidos'],
+    ['vermelho', exig.filter(function (l) { return l[C.situacao] === 'Faltante'; }).length, 'Documentos faltantes'],
+    ['amarelo', exig.filter(function (l) { return l[C.situacao] === 'Desatualizado'; }).length, 'Documentos desatualizados'],
+    ['verde', concOk, 'Conciliações realizadas'],
+    ['amarelo', concBase.length - concOk, 'Conciliações pendentes'],
+    ['vermelho', div, 'Divergências financeiras'],
+    ['verde', (exig.length ? Math.round(100 * verdes / exig.length) : 0) + '%', 'Conclusão geral (filtro)']
+  ];
+  document.getElementById('kpis').innerHTML = k.map(function (x) { return '<div class="kpi ' + x[0] + '"><div class="v">' + x[1] + '</div><div class="r">' + x[2] + '</div></div>'; }).join('');
+}
+
+function porEmpresa(L) {
+  var o = {};
+  L.forEach(function (l) { if (l[C.cor] === 'CINZA') return; var e = l[C.empresa] || '(sem empresa)'; o[e] = o[e] || { t: 0, ok: 0 }; o[e].t++; if (l[C.cor] === 'VERDE') o[e].ok++; });
+  var nomes = Object.keys(o).sort(function (a, b) { return (o[a].ok / o[a].t) - (o[b].ok / o[b].t); });
+  document.getElementById('porEmpresa').innerHTML = nomes.length ? nomes.map(function (e) {
+    var p = Math.round(100 * o[e].ok / o[e].t);
+    return '<div class="barra"><div class="nome" title="' + esc(e) + '">' + esc(e) + '</div><div class="trilho"><div class="preench" style="width:' + p + '%"></div></div><div class="pct">' + p + '% (' + o[e].ok + '/' + o[e].t + ')</div></div>';
+  }).join('') : '<p class="muted">Nenhum documento exigível no filtro.</p>';
+}
+
+var ORD = { VERMELHO: 0, AMARELO: 1, AZUL: 2, CINZA: 3, VERDE: 4 };
+function linkPasta(u) { return u ? '<a href="' + esc(u) + '" target="_blank">abrir pasta</a>' : '—'; }
+
+function tabelaAlertas(L) {
+  var al = L.filter(function (l) { return ['VERMELHO','AMARELO','AZUL'].indexOf(l[C.cor]) >= 0; })
+    .sort(function (a, b) { return (ORD[a[C.cor]] - ORD[b[C.cor]]) || (Number(b[C.atraso]) - Number(a[C.atraso])); });
+  var extras = D.alertas.filter(function (a) { return a[4] === 'Geral' && (!v('fEmpresa') || a[1] === v('fEmpresa')) && (!v('fResp') || a[10] === v('fResp')); });
+  var h = '<table><tr><th>Prioridade</th><th>Empresa / CNPJ</th><th>Documento</th><th>Período</th><th>Data limite</th><th>Dias em atraso</th><th>Situação</th><th>Responsável</th><th>Última atualização</th><th>Ação necessária</th><th>Pasta</th></tr>';
+  al.forEach(function (l) {
+    h += '<tr><td>' + tag(l[C.cor]) + '</td><td>' + esc(l[C.empresa]) + '<div class="muted">' + esc(l[C.cnpj]) + '</div></td><td>' + esc(l[C.tipo]) +
+      (l[C.descricao] ? '<div class="muted">' + esc(l[C.descricao]) + '</div>' : '') + '</td><td>' + esc(l[C.periodo]) + '</td><td>' + esc(l[C.limite]) + '</td><td>' +
+      (Number(l[C.atraso]) > 0 ? '<b>' + esc(l[C.atraso]) + '</b>' : '0') + '</td><td><b>' + esc(l[C.situacao]) + '</b><div class="muted">' + esc(l[C.detalhe]) + '</div></td><td>' +
+      esc(l[C.resp]) + '</td><td>' + esc(l[C.ultima] || '—') + '</td><td>' + esc(l[C.acao]) + '</td><td>' + linkPasta(l[C.link]) + '</td></tr>';
+  });
+  extras.forEach(function (a) {
+    h += '<tr><td>' + tag(a[0]) + '</td><td>' + esc(a[1]) + '<div class="muted">' + esc(a[2]) + '</div></td><td>' + esc(a[3]) + '</td><td>—</td><td>—</td><td>—</td><td><b>' + esc(a[7]) +
+      '</b><div class="muted">' + esc(a[8]) + '</div></td><td>' + esc(a[10]) + '</td><td>' + esc(a[12] || '—') + '</td><td>' + esc(a[9]) + '</td><td>' + linkPasta(a[11]) + '</td></tr>';
+  });
+  if (!al.length && !extras.length) h += '<tr><td colspan="11">Nenhum alerta no filtro selecionado. ✔</td></tr>';
+  document.getElementById('tabela').innerHTML = h + '</table>';
+}
+
+function tabelaTodos(L) {
+  var s = L.slice().sort(function (a, b) { return (ORD[a[C.cor]] - ORD[b[C.cor]]) || String(a[C.chave]).localeCompare(String(b[C.chave])); });
+  var h = '<table><tr><th>Status</th><th>Empresa</th><th>Documento</th><th>Período</th><th>Limite</th><th>Situação</th><th>Conciliação</th><th>Arquivos encontrados</th><th>Última atualização</th><th>Pasta</th></tr>';
+  s.forEach(function (l) {
+    h += '<tr><td>' + tag(l[C.cor]) + '</td><td>' + esc(l[C.empresa]) + '</td><td>' + esc(l[C.tipo]) + (l[C.descricao] ? '<div class="muted">' + esc(l[C.descricao]) + '</div>' : '') +
+      '</td><td>' + esc(l[C.periodo]) + '</td><td>' + esc(l[C.limite]) + '</td><td>' + esc(l[C.situacao]) + '<div class="muted">' + esc(l[C.detalhe]) + '</div></td><td>' + esc(l[C.conc]) +
+      '</td><td class="muted">' + esc(l[C.arquivos]) + '</td><td>' + esc(l[C.ultima] || '—') + '</td><td>' + linkPasta(l[C.link]) + '</td></tr>';
+  });
+  document.getElementById('tabela').innerHTML = h + '</table>';
+}
+
+function tabelaFontes() {
+  var h = '<table><tr><th>ID</th><th>Documento</th><th>Empresa</th><th>Acesso</th><th>Arquivos</th><th>Última atualização da fonte</th><th>Verificado em</th><th>Pasta</th></tr>';
+  D.fontes.forEach(function (r) {
+    h += '<tr><td>' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td><td>' + esc(r[2]) + '</td><td>' + (String(r[4]) === 'OK' ? tag('VERDE').replace('Verde', 'OK') : '<b style="color:var(--vermelho)">' + esc(r[4]) + '</b><div class="muted">' + esc(r[8]) + '</div>') +
+      '</td><td>' + esc(r[5]) + '</td><td>' + esc(r[6]) + '</td><td>' + esc(r[7]) + '</td><td>' + linkPasta(r[3]) + '</td></tr>';
+  });
+  document.getElementById('tabela').innerHTML = h + '</table>';
+}
+
+function tabelaConc() {
+  var h = '<table><tr><th>Empresa</th><th>CNPJ</th><th>ID cadastro</th><th>Competência</th><th>Status</th><th>Diferença</th><th>Responsável</th></tr>';
+  var l = concFiltradas();
+  l.forEach(function (c) {
+    var div = c.diferenca !== null && Math.abs(c.diferenca) > D.tolerancia;
+    h += '<tr><td>' + esc(c.empresa) + '</td><td>' + esc(c.cnpj) + '</td><td>' + esc(c.id || 'geral') + '</td><td>' + esc(c.comp.substr(5,2) + '/' + c.comp.substr(0,4)) + '</td><td>' + esc(c.status) +
+      '</td><td>' + (c.diferenca === null ? '—' : (div ? '<b style="color:var(--vermelho)">' : '') + 'R$ ' + c.diferenca.toFixed(2).replace('.', ',') + (div ? '</b>' : '')) + '</td><td>' + esc(c.responsavel) + '</td></tr>';
+  });
+  if (!l.length) h += '<tr><td colspan="7">Nenhuma conciliação registrada para o filtro. Registre na aba "Conciliações" da planilha.</td></tr>';
+  document.getElementById('tabela').innerHTML = h + '</table>';
+}
+
+function tabelaLog() {
+  var h = '<table><tr><th>Início</th><th>Fim</th><th>Origem</th><th>Resultado</th><th>Arquivos</th><th>Leituras</th><th>Falhas</th><th>Mensagens</th></tr>';
+  D.log.forEach(function (r) {
+    h += '<tr><td>' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td><td>' + esc(r[2]) + '</td><td><b>' + esc(r[3]) + '</b></td><td>' + esc(r[6]) + '</td><td>' + esc(r[7]) + '</td><td>' + esc(r[8]) +
+      '</td><td class="muted">' + esc(String(r[10]).substring(0, 600)) + '</td></tr>';
+  });
+  document.getElementById('tabela').innerHTML = h + '</table>';
+}
+
+carregar();
+</script>
+</body>
+</html>
